@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from nicymage import vulnscan
@@ -12,6 +14,7 @@ def test_scan_parses_and_merges_both_scanners(tools):
         {
             "package": "openssl",
             "cve_id": "CVE-2024-0001",
+            "aliases": [],
             "severity": "CRITICAL",
             "fixed_version": "3.0.1",
             "sources": ["trivy", "grype"],
@@ -19,6 +22,7 @@ def test_scan_parses_and_merges_both_scanners(tools):
         {
             "package": "zlib",
             "cve_id": "CVE-2024-0002",
+            "aliases": [],
             "severity": "LOW",
             "fixed_version": "1.3",
             "sources": ["trivy"],
@@ -26,11 +30,35 @@ def test_scan_parses_and_merges_both_scanners(tools):
         {
             "package": "cafč-lib",
             "cve_id": "CVE-2024-0003",
+            "aliases": [],
             "severity": "MEDIUM",
             "fixed_version": None,
             "sources": ["grype"],
         },
     ]
+
+
+@pytest.mark.parametrize(
+    "vulnerability_id, related_ids, aliases",
+    [
+        ("CVE-1", ["GHSA-a"], ["GHSA-a"]),
+        ("GHSA-a", ["CVE-2", "CVE-1", "CVE-1"], ["CVE-1", "CVE-2"]),
+        ("CVE-1", ["CVE-1", "RHSA-1", "DSA-1"], []),
+        ("RHSA-1", ["CVE-1", "CVE-2"], []),
+        ("CVE-1", None, []),
+    ],
+)
+def test_both_scanners_read_related_ids(tools, vulnerability_id, related_ids, aliases):
+    tools["trivy"] = json.dumps(
+        {"Results": [{"Vulnerabilities": [{"VulnerabilityID": vulnerability_id, "VendorIDs": related_ids}]}]}
+    ).encode()
+    related = related_ids and [{"id": related_id} for related_id in related_ids]
+    tools["grype"] = json.dumps(
+        {"matches": [{"vulnerability": {"id": vulnerability_id}, "relatedVulnerabilities": related}]}
+    ).encode()
+
+    assert vulnscan._scan_with_trivy("x")[0]["aliases"] == aliases
+    assert vulnscan._scan_with_grype("x")[0]["aliases"] == aliases
 
 
 def test_merge_keeps_trivy_severity_and_fix_when_grype_is_lower():

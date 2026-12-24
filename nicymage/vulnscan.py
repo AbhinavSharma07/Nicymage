@@ -3,6 +3,8 @@ import subprocess
 
 from .score import severity_rank
 
+ALIAS_PREFIXES = ("CVE-", "GHSA-")
+
 
 class TrivyError(Exception):
     pass
@@ -10,6 +12,15 @@ class TrivyError(Exception):
 
 class GrypeError(Exception):
     pass
+
+
+def _aliases(vulnerability_id: str, related_ids: list) -> list:
+    if not (vulnerability_id or "").startswith(ALIAS_PREFIXES):
+        return []
+    return sorted({
+        related_id for related_id in related_ids
+        if related_id and related_id.startswith(ALIAS_PREFIXES) and related_id != vulnerability_id
+    })
 
 
 def _scan_with_trivy(image: str) -> list:
@@ -33,6 +44,7 @@ def _scan_with_trivy(image: str) -> list:
             findings.append({
                 "package": vuln.get("PkgName"),
                 "cve_id": vuln.get("VulnerabilityID"),
+                "aliases": _aliases(vuln.get("VulnerabilityID"), vuln.get("VendorIDs") or []),
                 "severity": vuln.get("Severity"),
                 "fixed_version": vuln.get("FixedVersion"),
             })
@@ -60,9 +72,11 @@ def _scan_with_grype(image: str) -> list:
         artifact = match.get("artifact", {})
         fix = vulnerability.get("fix", {})
         fixed_versions = fix.get("versions") or []
+        related_ids = [related.get("id") for related in match.get("relatedVulnerabilities") or []]
         findings.append({
             "package": artifact.get("name"),
             "cve_id": vulnerability.get("id"),
+            "aliases": _aliases(vulnerability.get("id"), related_ids),
             "severity": (vulnerability.get("severity") or "UNKNOWN").upper(),
             "fixed_version": fixed_versions[0] if fix.get("state") == "fixed" and fixed_versions else None,
         })
