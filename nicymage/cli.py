@@ -59,6 +59,7 @@ def run_history(image: str) -> int:
 
 
 def main(argv=None) -> int:
+    sys.stdout.reconfigure(errors="replace")
     parser = build_parser()
     args = parser.parse_args(argv)
 

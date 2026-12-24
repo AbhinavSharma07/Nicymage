@@ -49,6 +49,7 @@ def scan(request: ScanRequest) -> dict:
         "digest": image_metadata.get("digest"),
         "packages": len(packages),
         "vulnerabilities": severity_counts,
+        "findings": report.sort_by_severity(vulnerabilities),
         "score": risk.get("score"),
         "verdict": risk.get("verdict"),
         "ai_analysis": analysis,

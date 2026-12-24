@@ -23,6 +23,12 @@ button { padding: 0.5rem 1rem; }
 const form = document.getElementById("scan-form");
 const result = document.getElementById("result");
 
+function formatFinding(finding) {
+  const fix = finding.fixed_version ? "fixed in " + finding.fixed_version : "no fix";
+  return (finding.severity || "UNKNOWN").padEnd(10) + " " + finding.cve_id + "  " + finding.package +
+    "  " + fix + "  [" + finding.sources.join(", ") + "]";
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const image = document.getElementById("image").value;
@@ -51,7 +57,8 @@ form.addEventListener("submit", async (event) => {
       "Vulnerabilities: " + JSON.stringify(body.vulnerabilities) + "\n" +
       "Score: " + body.score + " / 100\n" +
       "Verdict: " + body.verdict + "\n\n" +
-      "AI Analysis:\n" + body.ai_analysis;
+      "AI Analysis:\n" + body.ai_analysis + "\n\n" +
+      "Findings (found by):\n" + (body.findings.map(formatFinding).join("\n") || "none");
   } catch (err) {
     result.textContent = "Error: " + err.message;
     result.className = "error";

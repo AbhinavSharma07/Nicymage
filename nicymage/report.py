@@ -1,3 +1,19 @@
+from .score import severity_rank
+
+MAX_LISTED_FINDINGS = 20
+
+
+def sort_by_severity(vulnerabilities: list) -> list:
+    return sorted(vulnerabilities, key=severity_rank, reverse=True)
+
+
+def format_finding(vuln: dict) -> str:
+    severity = (vuln.get("severity") or "UNKNOWN").upper()
+    fix = f"fixed in {vuln['fixed_version']}" if vuln.get("fixed_version") else "no fix"
+    sources = ", ".join(vuln.get("sources") or [])
+    return f"{severity:<10} {vuln.get('cve_id')}  {vuln.get('package')}  {fix}  [{sources}]"
+
+
 def count_by_severity(vulnerabilities: list) -> dict:
     severity_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0, "UNKNOWN": 0}
     for vuln in vulnerabilities:
@@ -18,6 +34,13 @@ def render_report(metadata: dict, packages: list, vulnerabilities: list, risk: d
     for severity in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"):
         print(f"  {severity}: {severity_counts[severity]}")
     print()
+    if vulnerabilities:
+        print("Findings (found by):")
+        for vuln in sort_by_severity(vulnerabilities)[:MAX_LISTED_FINDINGS]:
+            print(f"  {format_finding(vuln)}")
+        if len(vulnerabilities) > MAX_LISTED_FINDINGS:
+            print(f"  ... and {len(vulnerabilities) - MAX_LISTED_FINDINGS} more")
+        print()
     print(f"Score: {risk.get('score')} / 100")
     print(f"Verdict: {risk.get('verdict')}")
 

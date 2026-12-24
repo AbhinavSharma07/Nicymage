@@ -15,7 +15,13 @@ def analysis(monkeypatch):
 def test_scan_returns_report(tools):
     response = client.post("/scan", json={"image": "nginx:latest"})
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    assert [(f["cve_id"], f["severity"], f["sources"]) for f in body.pop("findings")] == [
+        ("CVE-2024-0001", "CRITICAL", ["trivy", "grype"]),
+        ("CVE-2024-0003", "MEDIUM", ["grype"]),
+        ("CVE-2024-0002", "LOW", ["trivy"]),
+    ]
+    assert body == {
         "image": "nginx:latest",
         "digest": "sha256:digest",
         "packages": 1,

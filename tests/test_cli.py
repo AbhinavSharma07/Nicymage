@@ -1,8 +1,9 @@
+import io
 import json
 
 import pytest
 
-from nicymage import ai, cli, history
+from nicymage import ai, cli, history, report
 
 
 @pytest.fixture(autouse=True)
@@ -16,6 +17,10 @@ def test_high_verdict_exits_2_and_is_recorded(tools, capsys):
     assert "Digest: sha256:digest" in output
     assert "CRITICAL: 1" in output
     assert "Verdict: HIGH" in output
+    assert "CRITICAL   CVE-2024-0001  openssl  fixed in 3.0.1  [trivy, grype]" in output
+    assert "LOW        CVE-2024-0002  zlib  fixed in 1.3  [trivy]" in output
+    assert "no fix  [grype]" in output
+    assert output.index("CVE-2024-0001") < output.index("CVE-2024-0003") < output.index("CVE-2024-0002")
     assert "patch openssl" in output
 
     assert cli.main(["history", "nginx:latest"]) == 0
@@ -26,7 +31,25 @@ def test_clean_image_exits_0(tools, capsys):
     tools["trivy"] = json.dumps({"Results": None}).encode()
     tools["grype"] = json.dumps({"matches": []}).encode()
     assert cli.main(["scan", "nginx:latest"]) == 0
-    assert "Verdict: LOW" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "Verdict: LOW" in output
+    assert "Findings" not in output
+
+
+def test_long_finding_lists_are_shortened(capsys):
+    vulnerabilities = [{"cve_id": f"CVE-{i}", "package": "p", "severity": "LOW", "sources": ["trivy"]} for i in range(23)]
+    report.render_report({}, [], vulnerabilities, {})
+    output = capsys.readouterr().out
+    assert output.count("[trivy]") == 20
+    assert "... and 3 more" in output
+
+
+def test_output_survives_a_console_that_cannot_show_a_character(tools, monkeypatch):
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", stream)
+    assert cli.main(["scan", "nginx:latest"]) == 2
+    stream.flush()
+    assert b"caf?-lib" in stream.buffer.getvalue()
 
 
 @pytest.mark.parametrize("tool", ["docker", "syft", "trivy", "grype"])
