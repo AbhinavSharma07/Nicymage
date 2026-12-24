@@ -40,7 +40,7 @@ Each finding contributes points by severity, multiplied by 1.5 if no fixed versi
 | 34-66 | MEDIUM |
 | 0-33 | LOW |
 
-When Trivy and Grype report the same package and CVE, the finding counts once, using the higher severity and whichever fixed version is known (Trivy's if both report one).
+When Trivy and Grype report the same vulnerability in the same package, even if one uses its CVE ID and the other its GHSA ID, the finding counts once, using the higher severity and whichever fixed version is known (Trivy's if both report one).
 
 ### Out of scope for V1
 - AI-generated analysis/remediation (heuristic score only)

@@ -3,10 +3,22 @@ import json
 import pytest
 
 from nicymage import vulnscan
+from nicymage.score import compute_risk_score
 
 
-def finding(severity, fixed_version=None, cve_id="CVE-1"):
-    return {"package": "openssl", "cve_id": cve_id, "severity": severity, "fixed_version": fixed_version}
+def finding(severity, fixed_version=None, cve_id="CVE-1", aliases=(), package="openssl"):
+    return {
+        "package": package,
+        "cve_id": cve_id,
+        "aliases": list(aliases),
+        "severity": severity,
+        "fixed_version": fixed_version,
+    }
+
+
+def merged_ids(trivy_findings, grype_findings):
+    merged = vulnscan._merge_findings(trivy_findings, grype_findings)
+    return [(f["cve_id"], f["aliases"], f["severity"], f["sources"]) for f in merged]
 
 
 def test_scan_parses_and_merges_both_scanners(tools):
@@ -68,6 +80,43 @@ def test_merge_keeps_trivy_severity_and_fix_when_grype_is_lower():
 
 def test_merge_keeps_different_cves_apart():
     assert len(vulnscan._merge_findings([finding("LOW")], [finding("LOW", cve_id="CVE-2")])) == 2
+
+
+def test_cve_and_ghsa_for_the_same_vulnerability_count_once():
+    trivy = [finding("HIGH", "4.17.21", "CVE-1")]
+    grype = [finding("HIGH", "4.17.21", "GHSA-a", ["CVE-1"])]
+    merged = vulnscan._merge_findings(trivy, grype)
+    assert merged_ids(trivy, grype) == [("CVE-1", ["GHSA-a"], "HIGH", ["trivy", "grype"])]
+    assert compute_risk_score(merged)["score"] == 20
+
+
+def test_ghsa_matches_when_only_trivy_knows_both_ids():
+    trivy = [finding("LOW", cve_id="CVE-1", aliases=["GHSA-a"])]
+    grype = [finding("CRITICAL", cve_id="GHSA-a")]
+    assert merged_ids(trivy, grype) == [("CVE-1", ["GHSA-a"], "CRITICAL", ["trivy", "grype"])]
+
+
+def test_cve_id_is_preferred_when_only_one_scanner_reports_it():
+    grype = [finding("LOW", cve_id="GHSA-a", aliases=["CVE-1"])]
+    assert merged_ids([], grype) == [("CVE-1", ["GHSA-a"], "LOW", ["grype"])]
+
+
+def test_ghsa_without_cve_is_kept():
+    assert merged_ids([finding("LOW", cve_id="GHSA-a")], []) == [("GHSA-a", [], "LOW", ["trivy"])]
+
+
+@pytest.mark.parametrize("ghsa_first", [True, False])
+def test_different_cves_sharing_a_ghsa_stay_separate(ghsa_first):
+    cves = [finding("LOW", cve_id="CVE-1", aliases=["GHSA-a"]), finding("LOW", cve_id="CVE-2", aliases=["GHSA-a"])]
+    ghsa = [finding("HIGH", cve_id="GHSA-a", aliases=["CVE-1", "CVE-2"])]
+    merged = merged_ids(ghsa, cves) if ghsa_first else merged_ids(cves, ghsa)
+    assert [(cve_id, severity) for cve_id, _, severity, _ in merged] == [("CVE-1", "HIGH"), ("CVE-2", "HIGH")]
+
+
+def test_same_vulnerability_in_different_packages_stays_separate():
+    trivy = [finding("LOW", package="lodash")]
+    grype = [finding("LOW", cve_id="GHSA-a", aliases=["CVE-1"], package="lodash-es")]
+    assert len(vulnscan._merge_findings(trivy, grype)) == 2
 
 
 @pytest.mark.parametrize("tool, error", [("trivy", vulnscan.TrivyError), ("grype", vulnscan.GrypeError)])

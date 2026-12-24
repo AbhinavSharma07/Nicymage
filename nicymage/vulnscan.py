@@ -83,25 +83,50 @@ def _scan_with_grype(image: str) -> list:
     return findings
 
 
+def _prefer_cve_id(finding: dict) -> dict:
+    vulnerability_id = finding.get("cve_id")
+    aliases = finding.get("aliases") or []
+    cve_ids = [alias for alias in aliases if alias.startswith("CVE-")]
+    if _has_cve_id(finding) or len(cve_ids) != 1:
+        return dict(finding, aliases=aliases)
+    return dict(finding, cve_id=cve_ids[0], aliases=_aliases(cve_ids[0], [vulnerability_id, *aliases]))
+
+
+def _has_cve_id(finding: dict) -> bool:
+    return (finding.get("cve_id") or "").startswith("CVE-")
+
+
+def _is_same_vulnerability(existing: dict, finding: dict) -> bool:
+    if existing["cve_id"] == finding["cve_id"]:
+        return True
+    if _has_cve_id(existing) and _has_cve_id(finding):
+        return False
+    return existing["cve_id"] in finding["aliases"] or finding["cve_id"] in existing["aliases"]
+
+
+def _merge_into(existing: dict, finding: dict) -> None:
+    existing["sources"] = existing["sources"] + [s for s in finding["sources"] if s not in existing["sources"]]
+    existing["aliases"] = _aliases(existing["cve_id"], existing["aliases"] + finding["aliases"])
+    if severity_rank(finding) > severity_rank(existing):
+        existing["severity"] = finding.get("severity")
+    existing["fixed_version"] = existing.get("fixed_version") or finding.get("fixed_version")
+
+
 def _merge_findings(trivy_findings: list, grype_findings: list) -> list:
-    combined = {}
-    for finding in trivy_findings:
-        key = (finding.get("package"), finding.get("cve_id"))
-        combined[key] = dict(finding, sources=["trivy"])
+    findings = [dict(_prefer_cve_id(finding), sources=["trivy"]) for finding in trivy_findings]
+    findings += [dict(_prefer_cve_id(finding), sources=["grype"]) for finding in grype_findings]
+    findings.sort(key=_has_cve_id, reverse=True)
 
-    for finding in grype_findings:
-        key = (finding.get("package"), finding.get("cve_id"))
-        if key in combined:
-            existing = combined[key]
-            if "grype" not in existing["sources"]:
-                existing["sources"].append("grype")
-            if severity_rank(finding) > severity_rank(existing):
-                existing["severity"] = finding.get("severity")
-            existing["fixed_version"] = existing.get("fixed_version") or finding.get("fixed_version")
-        else:
-            combined[key] = dict(finding, sources=["grype"])
+    by_package = {}
+    for finding in findings:
+        merged = by_package.setdefault(finding.get("package"), [])
+        matches = [existing for existing in merged if _is_same_vulnerability(existing, finding)]
+        for existing in matches:
+            _merge_into(existing, finding)
+        if not matches:
+            merged.append(finding)
 
-    return list(combined.values())
+    return [finding for merged in by_package.values() for finding in merged]
 
 
 def scan_vulnerabilities(image: str) -> list:
