@@ -1,5 +1,5 @@
 name: 'Nicymage Scan'
-description: 'Scan a container image for vulnerabilities, secrets, and risk score using Nicymage'
+description: 'Scan a container image for vulnerabilities and compute a risk score using Nicymage'
 inputs:
   image:
     description: 'Image reference to scan, e.g. nginx:latest'
@@ -14,20 +14,30 @@ runs:
 
     - name: Install Syft
       shell: bash
-      run: curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+      run: curl -sSfL https://raw.githubusercontent.com/anchore/syft/0849d9ac0695f61ecbfa508ae7371db90d35ddea/install.sh | sh -s -- -b /usr/local/bin v1.58.0
 
     - name: Install Trivy
       shell: bash
-      run: curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+      run: curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/4443afacf0ed5869ea54462418ba06d9aaecdc0d/contrib/install.sh | sh -s -- -b /usr/local/bin v0.77.0
 
     - name: Install Grype
       shell: bash
-      run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+      run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/f28c64817b91de352e6ecc6e90303b644c627b70/install.sh | sh -s -- -b /usr/local/bin v0.124.0
 
     - name: Install Nicymage
       shell: bash
-      run: pip install "${{ github.action_path }}"
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: pip install "$ACTION_PATH"
+
+    - name: Pull image if not present locally
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: docker image inspect -- "$IMAGE" >/dev/null 2>&1 || docker pull -- "$IMAGE"
 
     - name: Run Nicymage scan
       shell: bash
-      run: nicymage scan "${{ inputs.image }}"
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: nicymage scan -- "$IMAGE"

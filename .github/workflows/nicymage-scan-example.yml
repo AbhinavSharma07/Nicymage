@@ -2,6 +2,11 @@ name: Nicymage Scan Example
 
 on:
   workflow_dispatch:
+  push:
+    branches: [nicymage-dev]
+
+permissions:
+  contents: read
 
 jobs:
   scan-high-risk-image:
