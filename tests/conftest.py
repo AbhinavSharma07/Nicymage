@@ -30,6 +30,7 @@ def tools(monkeypatch):
         "syft": SYFT_OUTPUT.encode(),
         "trivy": (FIXTURES / "trivy.json").read_bytes(),
         "grype": (FIXTURES / "grype.json").read_bytes(),
+        "gitleaks": b"[]",
     }
 
     def fake_run(command, **kwargs):

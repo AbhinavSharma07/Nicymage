@@ -25,6 +25,12 @@ def test_single_critical_is_high(fixed_version):
     assert compute_risk_score(findings("CRITICAL", fixed_version=fixed_version)) == {"score": 67, "verdict": "HIGH"}
 
 
+def test_any_secret_is_high():
+    secrets = [{"file": "app/config.env", "secret_type": "github-pat", "line": 2}]
+    assert compute_risk_score([], secrets) == {"score": 67, "verdict": "HIGH"}
+    assert compute_risk_score(findings("HIGH", 50), secrets) == {"score": 100, "verdict": "HIGH"}
+
+
 @pytest.mark.parametrize("severity", ["LOW", "UNKNOWN"])
 def test_minor_findings_alone_stay_low(severity):
     assert compute_risk_score(findings(severity, 500)) == {"score": 33, "verdict": "LOW"}

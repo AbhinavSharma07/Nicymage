@@ -34,6 +34,25 @@ def test_clean_image_exits_0(tools, capsys):
     output = capsys.readouterr().out
     assert "Verdict: LOW" in output
     assert "Findings" not in output
+    assert "Secrets: 0" in output
+
+
+def test_secret_in_an_otherwise_clean_image_exits_2(tools, capsys):
+    tools["trivy"] = json.dumps({"Results": None}).encode()
+    tools["grype"] = json.dumps({"matches": []}).encode()
+    tools["gitleaks"] = json.dumps([{"File": "image.tar!app/.env", "RuleID": "github-pat", "StartLine": 3}]).encode()
+    assert cli.main(["scan", "nginx:latest"]) == 2
+    output = capsys.readouterr().out
+    assert "Secrets: 1" in output
+    assert "github-pat  app/.env:3" in output
+
+
+def test_missing_gitleaks_does_not_stop_the_scan(tools, capsys):
+    tools["gitleaks"] = None
+    assert cli.main(["scan", "nginx:latest"]) == 2
+    output = capsys.readouterr().out
+    assert "Secrets: not scanned (Gitleaks is not installed or not on PATH)" in output
+    assert "Verdict: HIGH" in output
 
 
 def test_long_finding_lists_are_shortened(capsys):

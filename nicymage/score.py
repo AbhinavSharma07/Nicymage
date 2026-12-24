@@ -17,7 +17,7 @@ def severity_rank(vuln: dict) -> int:
     return SEVERITY_WEIGHTS.get((vuln.get("severity") or "UNKNOWN").upper(), 0)
 
 
-def compute_risk_score(vulnerabilities: list) -> dict:
+def compute_risk_score(vulnerabilities: list, secrets: list = ()) -> dict:
     major = 0.0
     minor = 0.0
     has_critical = False
@@ -33,7 +33,7 @@ def compute_risk_score(vulnerabilities: list) -> dict:
         has_critical = has_critical or severity == "CRITICAL"
 
     score = min(round(major + min(minor, MINOR_SEVERITY_CAP)), 100)
-    if has_critical:
+    if has_critical or secrets:
         score = max(score, HIGH_THRESHOLD)
 
     if score >= HIGH_THRESHOLD:

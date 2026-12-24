@@ -1,71 +1,71 @@
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 
 from .metadata import DockerError
+
+ARCHIVE_NAME = "image.tar"
 
 
 class GitleaksError(Exception):
     pass
 
 
-def _export_image_filesystem(image: str, dest_dir: str) -> None:
+def _run_docker(*args: str) -> str:
     try:
-        create = subprocess.run(["docker", "create", image], capture_output=True, encoding="utf-8", errors="replace")
+        result = subprocess.run(["docker", *args], capture_output=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
         raise DockerError("Docker is not installed or not on PATH")
 
-    if create.returncode != 0:
-        raise DockerError(f"failed to create container for {image}: {create.stderr.strip()}")
+    if result.returncode != 0:
+        raise DockerError(f"docker {args[0]} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
 
-    container_id = create.stdout.strip()
+
+def _export_image_filesystem(image: str, archive_path: str) -> None:
+    container_id = _run_docker("create", image, "nicymage")
     try:
-        export = subprocess.run(["docker", "export", container_id], capture_output=True)
-        if export.returncode != 0:
-            raise DockerError(f"failed to export container filesystem: {export.stderr.decode().strip()}")
-
-        tar_path = os.path.join(dest_dir, "image.tar")
-        with open(tar_path, "wb") as tar_file:
-            tar_file.write(export.stdout)
-
-        shutil.unpack_archive(tar_path, dest_dir, format="tar")
-        os.remove(tar_path)
+        _run_docker("export", "-o", archive_path, container_id)
     finally:
-        subprocess.run(["docker", "rm", "-f", container_id], capture_output=True)
+        _run_docker("rm", "-f", container_id)
+
+
+def _run_gitleaks(directory: str) -> list:
+    try:
+        result = subprocess.run(
+            [
+                "gitleaks", "dir", directory, "--max-archive-depth", "1", "--redact", "--no-banner",
+                "-f", "json", "-r", "-", "--exit-code", "0",
+            ],
+            capture_output=True,
+            encoding="utf-8", errors="replace",
+        )
+    except FileNotFoundError:
+        raise GitleaksError("Gitleaks is not installed or not on PATH")
+
+    if result.returncode != 0:
+        raise GitleaksError(f"gitleaks failed: {result.stderr.strip()}")
+    return json.loads(result.stdout or "[]") or []
 
 
 def scan_secrets(image: str) -> list:
-    with tempfile.TemporaryDirectory() as fs_dir:
-        _export_image_filesystem(image, fs_dir)
-
-        report_fd, report_path = tempfile.mkstemp(suffix=".json")
-        os.close(report_fd)
-        try:
-            try:
-                result = subprocess.run(
-                    ["gitleaks", "detect", "--source", fs_dir, "--no-git", "-f", "json", "-r", report_path, "--exit-code", "0"],
-                    capture_output=True,
-                    encoding="utf-8", errors="replace",
-                )
-            except FileNotFoundError:
-                raise GitleaksError("Gitleaks is not installed or not on PATH")
-
-            if result.returncode != 0:
-                raise GitleaksError(f"gitleaks failed: {result.stderr.strip()}")
-
-            with open(report_path, encoding="utf-8") as f:
-                content = f.read().strip()
-                raw_findings = json.loads(content) if content else []
-        finally:
-            os.remove(report_path)
+    with tempfile.TemporaryDirectory() as directory:
+        _export_image_filesystem(image, os.path.join(directory, ARCHIVE_NAME))
+        raw_findings = _run_gitleaks(directory)
 
     return [
         {
-            "file": finding.get("File"),
+            "file": (finding.get("File") or "").split(f"{ARCHIVE_NAME}!")[-1],
             "secret_type": finding.get("RuleID"),
             "line": finding.get("StartLine"),
         }
         for finding in raw_findings
     ]
+
+
+def try_scan_secrets(image: str) -> tuple:
+    try:
+        return scan_secrets(image), None
+    except (DockerError, GitleaksError) as exc:
+        return [], str(exc)

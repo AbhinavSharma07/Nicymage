@@ -22,7 +22,21 @@ def count_by_severity(vulnerabilities: list) -> dict:
     return severity_counts
 
 
-def render_report(metadata: dict, packages: list, vulnerabilities: list, risk: dict) -> dict:
+def render_secrets(secrets: list, error: str = None) -> None:
+    if error:
+        print(f"Secrets: not scanned ({error})")
+    else:
+        print(f"Secrets: {len(secrets)}")
+    for secret in secrets[:MAX_LISTED_FINDINGS]:
+        print(f"  {secret.get('secret_type')}  {secret.get('file')}:{secret.get('line')}")
+    if len(secrets) > MAX_LISTED_FINDINGS:
+        print(f"  ... and {len(secrets) - MAX_LISTED_FINDINGS} more")
+    print()
+
+
+def render_report(
+    metadata: dict, packages: list, vulnerabilities: list, risk: dict, secrets: list = (), secrets_error: str = None
+) -> dict:
     severity_counts = count_by_severity(vulnerabilities)
 
     print(f"Image: {metadata.get('image')}")
@@ -41,6 +55,7 @@ def render_report(metadata: dict, packages: list, vulnerabilities: list, risk: d
         if len(vulnerabilities) > MAX_LISTED_FINDINGS:
             print(f"  ... and {len(vulnerabilities) - MAX_LISTED_FINDINGS} more")
         print()
+    render_secrets(secrets, secrets_error)
     print(f"Score: {risk.get('score')} / 100")
     print(f"Verdict: {risk.get('verdict')}")
 
