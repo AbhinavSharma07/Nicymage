@@ -1,6 +1,8 @@
 import json
 import subprocess
 
+from .score import severity_rank
+
 
 class TrivyError(Exception):
     pass
@@ -15,7 +17,7 @@ def _scan_with_trivy(image: str) -> list:
         result = subprocess.run(
             ["trivy", "image", image, "-f", "json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
         raise TrivyError("Trivy is not installed or not on PATH")
@@ -42,7 +44,7 @@ def _scan_with_grype(image: str) -> list:
         result = subprocess.run(
             ["grype", image, "-o", "json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
         raise GrypeError("Grype is not installed or not on PATH")
@@ -76,7 +78,12 @@ def _merge_findings(trivy_findings: list, grype_findings: list) -> list:
     for finding in grype_findings:
         key = (finding.get("package"), finding.get("cve_id"))
         if key in combined:
-            combined[key]["sources"].append("grype")
+            existing = combined[key]
+            if "grype" not in existing["sources"]:
+                existing["sources"].append("grype")
+            if severity_rank(finding) > severity_rank(existing):
+                existing["severity"] = finding.get("severity")
+            existing["fixed_version"] = existing.get("fixed_version") or finding.get("fixed_version")
         else:
             combined[key] = dict(finding, sources=["grype"])
 

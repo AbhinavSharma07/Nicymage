@@ -1,13 +1,15 @@
 import json
 import os
-import urllib.error
 import urllib.request
+
+from .score import severity_rank
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
 OLLAMA_MODEL = "llama3.1"
+OLLAMA_TIMEOUT = 120
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
-ANTHROPIC_MODEL = "claude-3-5-haiku-20241022"
+ANTHROPIC_MODEL = "claude-haiku-5-5"
 
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 OPENAI_MODEL = "gpt-4o-mini"
@@ -20,7 +22,7 @@ class AIError(Exception):
 
 
 def _build_prompt(vulnerabilities: list, risk: dict) -> str:
-    top = sorted(vulnerabilities, key=lambda v: v.get("severity") or "", reverse=True)[:TOP_N_FINDINGS]
+    top = sorted(vulnerabilities, key=severity_rank, reverse=True)[:TOP_N_FINDINGS]
     lines = [f"Overall risk score: {risk.get('score')}/100, verdict: {risk.get('verdict')}.", "Top findings:"]
     for vuln in top:
         lines.append(
@@ -37,7 +39,7 @@ def _post_json(url: str, headers: dict, payload: dict, timeout: int = 30) -> dic
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
-    except urllib.error.URLError as exc:
+    except (OSError, ValueError) as exc:
         raise AIError(f"request to {url} failed: {exc}")
 
 
@@ -47,6 +49,7 @@ class OllamaBackend:
             OLLAMA_URL,
             {"Content-Type": "application/json"},
             {"model": OLLAMA_MODEL, "prompt": _build_prompt(vulnerabilities, risk), "stream": False},
+            timeout=OLLAMA_TIMEOUT,
         )
         return result.get("response", "").strip()
 
@@ -65,7 +68,8 @@ class AnthropicBackend:
             },
             {
                 "model": ANTHROPIC_MODEL,
-                "max_tokens": 1024,
+                "max_tokens": 4096,
+                "output_config": {"effort": "low"},
                 "messages": [{"role": "user", "content": _build_prompt(vulnerabilities, risk)}],
             },
         )

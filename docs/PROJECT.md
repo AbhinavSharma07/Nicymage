@@ -17,6 +17,31 @@ Pipeline:
 
 Language: Python. Storage: none (stateless, single scan in/out) — history comes in V2.
 
+### Risk score formula
+
+Each finding contributes points by severity, multiplied by 1.5 if no fixed version is available:
+
+| Severity | Points | Points with no fix |
+|---|---|---|
+| CRITICAL | 40 | 60 |
+| HIGH | 20 | 30 |
+| MEDIUM | 8 | 12 |
+| LOW | 2 | 3 |
+| UNKNOWN or any other label | 1 | 1.5 |
+
+1. Add up the CRITICAL, HIGH and MEDIUM points.
+2. Add the points from all other findings, limited to 33 in total, so minor findings alone can't raise the verdict above LOW.
+3. Round to a whole number and cap at 100.
+4. If there is any CRITICAL finding, raise the score to at least 67.
+
+| Score | Verdict |
+|---|---|
+| 67-100 | HIGH (`nicymage scan` exits with code 2) |
+| 34-66 | MEDIUM |
+| 0-33 | LOW |
+
+When Trivy and Grype report the same package and CVE, the finding counts once, using the higher severity and whichever fixed version is known (Trivy's if both report one).
+
 ### Out of scope for V1
 - AI-generated analysis/remediation (heuristic score only)
 - Grype cross-check

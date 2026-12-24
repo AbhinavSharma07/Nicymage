@@ -13,7 +13,7 @@ class GitleaksError(Exception):
 
 def _export_image_filesystem(image: str, dest_dir: str) -> None:
     try:
-        create = subprocess.run(["docker", "create", image], capture_output=True, text=True)
+        create = subprocess.run(["docker", "create", image], capture_output=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
         raise DockerError("Docker is not installed or not on PATH")
 
@@ -47,7 +47,7 @@ def scan_secrets(image: str) -> list:
                 result = subprocess.run(
                     ["gitleaks", "detect", "--source", fs_dir, "--no-git", "-f", "json", "-r", report_path, "--exit-code", "0"],
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8", errors="replace",
                 )
             except FileNotFoundError:
                 raise GitleaksError("Gitleaks is not installed or not on PATH")
@@ -55,7 +55,7 @@ def scan_secrets(image: str) -> list:
             if result.returncode != 0:
                 raise GitleaksError(f"gitleaks failed: {result.stderr.strip()}")
 
-            with open(report_path) as f:
+            with open(report_path, encoding="utf-8") as f:
                 content = f.read().strip()
                 raw_findings = json.loads(content) if content else []
         finally:
