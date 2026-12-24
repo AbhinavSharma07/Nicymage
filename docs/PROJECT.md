@@ -53,7 +53,7 @@ When Trivy and Grype report the same vulnerability in the same package, even if 
 ## Roadmap (post-MVP)
 
 - **V2 — Supply-chain depth**: Grype cross-check, dependency graph correlation, Gitleaks secret detection, Cosign signing/verification, local scan history (SQLite) with diffing between scans of the same image.
-- **V3 — AI + DX**: swap the heuristic score for real AI analysis (local via Ollama, or pluggable to a hosted API) that explains why a finding matters and suggests remediation. Wrap the core in a FastAPI REST API + simple web UI + GitHub Action for CI use.
+- **V3 — AI + DX**: add AI analysis (local via Ollama, or pluggable to a hosted API) that explains why a finding matters and suggests remediation. It explains the heuristic score and doesn't replace it. Wrap the core in a FastAPI REST API + simple web UI + GitHub Action for CI use.
 - **V4 — Local Kubernetes** (optional): run against a `kind` cluster, gate deploys with Kyverno, add Falco for runtime detection.
 - **V5 — Optional cloud demo**: point it at a real registry (ECR/GCR/OCI) — only if useful for a portfolio demo, not required for the tool to work.
 
