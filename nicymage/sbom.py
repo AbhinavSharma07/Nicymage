@@ -11,7 +11,7 @@ def generate_sbom(image: str) -> list:
         result = subprocess.run(
             ["syft", image, "-o", "json"],
             capture_output=True,
-            text=True,
+            encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
         raise SyftError("Syft is not installed or not on PATH")

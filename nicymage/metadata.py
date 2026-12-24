@@ -11,7 +11,7 @@ def get_image_metadata(image: str) -> dict:
         result = subprocess.run(
             ["docker", "inspect", image],
             capture_output=True,
-            text=True,
+            encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
         raise DockerError("Docker is not installed or not on PATH")
