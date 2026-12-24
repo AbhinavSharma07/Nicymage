@@ -38,7 +38,7 @@ def run_scan(image: str) -> int:
     print()
     print("AI Analysis:")
     try:
-        print(ai.generate_analysis(vulnerabilities, risk))
+        print(ai.generate_analysis(vulnerabilities, risk, found_secrets))
     except AIError as exc:
         print(f"unavailable ({exc})")
 

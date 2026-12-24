@@ -21,9 +21,14 @@ class AIError(Exception):
     pass
 
 
-def _build_prompt(vulnerabilities: list, risk: dict) -> str:
+def _build_prompt(vulnerabilities: list, risk: dict, secrets: list = ()) -> str:
     top = sorted(vulnerabilities, key=severity_rank, reverse=True)[:TOP_N_FINDINGS]
-    lines = [f"Overall risk score: {risk.get('score')}/100, verdict: {risk.get('verdict')}.", "Top findings:"]
+    lines = [f"Overall risk score: {risk.get('score')}/100, verdict: {risk.get('verdict')}."]
+    if secrets:
+        secret_types = ", ".join(sorted({str(secret.get("secret_type")) for secret in secrets}))
+        lines.append(f"Leaked secrets found in the image: {len(secrets)} (types: {secret_types}). Any secret makes the verdict HIGH.")
+    if top:
+        lines.append("Top findings:")
     for vuln in top:
         lines.append(
             f"- {vuln.get('cve_id')} in {vuln.get('package')} "
@@ -44,11 +49,11 @@ def _post_json(url: str, headers: dict, payload: dict, timeout: int = 30) -> dic
 
 
 class OllamaBackend:
-    def explain(self, vulnerabilities: list, risk: dict) -> str:
+    def explain(self, prompt: str) -> str:
         result = _post_json(
             OLLAMA_URL,
             {"Content-Type": "application/json"},
-            {"model": OLLAMA_MODEL, "prompt": _build_prompt(vulnerabilities, risk), "stream": False},
+            {"model": OLLAMA_MODEL, "prompt": prompt, "stream": False},
             timeout=OLLAMA_TIMEOUT,
         )
         return result.get("response", "").strip()
@@ -58,7 +63,7 @@ class AnthropicBackend:
     def __init__(self, api_key: str):
         self.api_key = api_key
 
-    def explain(self, vulnerabilities: list, risk: dict) -> str:
+    def explain(self, prompt: str) -> str:
         result = _post_json(
             ANTHROPIC_URL,
             {
@@ -70,7 +75,7 @@ class AnthropicBackend:
                 "model": ANTHROPIC_MODEL,
                 "max_tokens": 4096,
                 "output_config": {"effort": "low"},
-                "messages": [{"role": "user", "content": _build_prompt(vulnerabilities, risk)}],
+                "messages": [{"role": "user", "content": prompt}],
             },
         )
         blocks = result.get("content", [])
@@ -81,7 +86,7 @@ class OpenAIBackend:
     def __init__(self, api_key: str):
         self.api_key = api_key
 
-    def explain(self, vulnerabilities: list, risk: dict) -> str:
+    def explain(self, prompt: str) -> str:
         result = _post_json(
             OPENAI_URL,
             {
@@ -90,7 +95,7 @@ class OpenAIBackend:
             },
             {
                 "model": OPENAI_MODEL,
-                "messages": [{"role": "user", "content": _build_prompt(vulnerabilities, risk)}],
+                "messages": [{"role": "user", "content": prompt}],
             },
         )
         choices = result.get("choices", [])
@@ -108,5 +113,5 @@ def get_backend():
     raise AIError("NICYMAGE_API_KEY is set but its prefix doesn't match a supported provider (Anthropic or OpenAI)")
 
 
-def generate_analysis(vulnerabilities: list, risk: dict) -> str:
-    return get_backend().explain(vulnerabilities, risk)
+def generate_analysis(vulnerabilities: list, risk: dict, secrets: list = ()) -> str:
+    return get_backend().explain(_build_prompt(vulnerabilities, risk, secrets))

@@ -29,6 +29,13 @@ def test_prompt_lists_worst_findings_first():
     assert listed == ["CVE-CRITICAL", "CVE-HIGH", "CVE-MEDIUM", "CVE-LOW", "CVE-UNKNOWN"]
 
 
+def test_prompt_mentions_secret_types_but_not_file_paths():
+    prompt = ai._build_prompt([], RISK, [{"secret_type": "github-pat", "file": "app/.env", "line": 3}])
+    assert "1 (types: github-pat)" in prompt
+    assert "app/.env" not in prompt
+    assert "Top findings" not in prompt
+
+
 @pytest.mark.parametrize(
     "key, backend",
     [(None, ai.OllamaBackend), ("sk-ant-x", ai.AnthropicBackend), ("sk-proj-x", ai.OpenAIBackend)],

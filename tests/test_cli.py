@@ -8,7 +8,7 @@ from nicymage import ai, cli, history, report
 
 @pytest.fixture(autouse=True)
 def analysis(monkeypatch):
-    monkeypatch.setattr(ai, "generate_analysis", lambda vulnerabilities, risk: "patch openssl")
+    monkeypatch.setattr(ai, "generate_analysis", lambda vulnerabilities, risk, secrets: "patch openssl")
 
 
 def test_high_verdict_exits_2_and_is_recorded(tools, capsys):
@@ -80,7 +80,7 @@ def test_missing_tool_exits_1(tools, capsys, tool):
 
 
 def test_ai_unavailable_does_not_stop_the_scan(tools, capsys, monkeypatch):
-    def fail(vulnerabilities, risk):
+    def fail(vulnerabilities, risk, secrets):
         raise ai.AIError("down")
 
     monkeypatch.setattr(ai, "generate_analysis", fail)

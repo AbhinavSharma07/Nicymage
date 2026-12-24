@@ -1,5 +1,5 @@
 name: 'Nicymage Scan'
-description: 'Scan a container image for vulnerabilities and compute a risk score using Nicymage'
+description: 'Scan a container image for vulnerabilities and leaked secrets, and compute a risk score using Nicymage'
 inputs:
   image:
     description: 'Image reference to scan, e.g. nginx:latest'
@@ -23,6 +23,23 @@ runs:
     - name: Install Grype
       shell: bash
       run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/f28c64817b91de352e6ecc6e90303b644c627b70/install.sh | sh -s -- -b /usr/local/bin v0.124.0
+
+    - name: Install Gitleaks
+      shell: bash
+      env:
+        VERSION: 8.30.1
+        SHA256_X64: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        SHA256_ARM64: e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
+      run: |
+        case "$(uname -m)" in
+          x86_64) arch=x64; sha256="$SHA256_X64" ;;
+          aarch64) arch=arm64; sha256="$SHA256_ARM64" ;;
+          *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+        esac
+        archive="$RUNNER_TEMP/gitleaks.tar.gz"
+        curl -sSfL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_${arch}.tar.gz"
+        echo "$sha256  $archive" | sha256sum -c -
+        tar -xzf "$archive" -C /usr/local/bin gitleaks
 
     - name: Install Nicymage
       shell: bash

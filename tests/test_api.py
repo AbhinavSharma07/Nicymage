@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,7 +11,7 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def analysis(monkeypatch):
-    monkeypatch.setattr(ai, "generate_analysis", lambda vulnerabilities, risk: "patch openssl")
+    monkeypatch.setattr(ai, "generate_analysis", lambda vulnerabilities, risk, secrets: "patch openssl")
 
 
 def test_scan_returns_report(tools):
@@ -26,14 +28,32 @@ def test_scan_returns_report(tools):
         "digest": "sha256:digest",
         "packages": 1,
         "vulnerabilities": {"CRITICAL": 1, "HIGH": 0, "MEDIUM": 1, "LOW": 1, "UNKNOWN": 0},
+        "secrets": [],
+        "secrets_error": None,
         "score": 67,
         "verdict": "HIGH",
         "ai_analysis": "patch openssl",
     }
 
 
+def test_secret_in_an_otherwise_clean_image(tools):
+    tools["trivy"] = json.dumps({"Results": None}).encode()
+    tools["grype"] = json.dumps({"matches": []}).encode()
+    tools["gitleaks"] = json.dumps([{"File": "image.tar!app/.env", "RuleID": "github-pat", "StartLine": 3}]).encode()
+    body = client.post("/scan", json={"image": "nginx:latest"}).json()
+    assert body["secrets"] == [{"file": "app/.env", "secret_type": "github-pat", "line": 3}]
+    assert body["verdict"] == "HIGH"
+
+
+def test_missing_gitleaks(tools):
+    tools["gitleaks"] = None
+    body = client.post("/scan", json={"image": "nginx:latest"}).json()
+    assert body["secrets"] == []
+    assert "not installed" in body["secrets_error"]
+
+
 def test_ai_unavailable(tools, monkeypatch):
-    def fail(vulnerabilities, risk):
+    def fail(vulnerabilities, risk, secrets):
         raise ai.AIError("down")
 
     monkeypatch.setattr(ai, "generate_analysis", fail)
