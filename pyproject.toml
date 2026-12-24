@@ -12,6 +12,12 @@ dependencies = [
     "uvicorn>=0.23",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=7",
+    "httpx>=0.24",
+]
+
 [project.scripts]
 nicymage = "nicymage.cli:main"
 
@@ -20,3 +26,6 @@ include = ["nicymage*"]
 
 [tool.setuptools.package-data]
 nicymage = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

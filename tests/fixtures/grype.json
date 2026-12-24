@@ -1,0 +1,12 @@
+{
+  "matches": [
+    {
+      "vulnerability": {"id": "CVE-2024-0001", "severity": "Critical", "fix": {"state": "fixed", "versions": ["3.0.1"]}},
+      "artifact": {"name": "openssl"}
+    },
+    {
+      "vulnerability": {"id": "CVE-2024-0003", "severity": "Medium", "fix": {"state": "not-fixed", "versions": []}},
+      "artifact": {"name": "cafč-lib"}
+    }
+  ]
+}

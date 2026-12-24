@@ -1,0 +1,68 @@
+import io
+import json
+import urllib.error
+
+import pytest
+
+from nicymage import ai
+
+RISK = {"score": 67, "verdict": "HIGH"}
+
+
+def respond(monkeypatch, result):
+    requests = []
+
+    def fake_urlopen(request, timeout):
+        requests.append(request)
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(result)
+
+    monkeypatch.setattr(ai.urllib.request, "urlopen", fake_urlopen)
+    return requests
+
+
+def test_prompt_lists_worst_findings_first():
+    severities = ["LOW", "UNKNOWN", "MEDIUM", None, "CRITICAL", "HIGH", "NEGLIGIBLE"]
+    vulnerabilities = [{"cve_id": f"CVE-{s}", "package": "p", "severity": s} for s in severities]
+    listed = [line.split()[1] for line in ai._build_prompt(vulnerabilities, RISK).splitlines() if line.startswith("- ")]
+    assert listed == ["CVE-CRITICAL", "CVE-HIGH", "CVE-MEDIUM", "CVE-LOW", "CVE-UNKNOWN"]
+
+
+@pytest.mark.parametrize(
+    "key, backend",
+    [(None, ai.OllamaBackend), ("sk-ant-x", ai.AnthropicBackend), ("sk-proj-x", ai.OpenAIBackend)],
+)
+def test_backend_selection(monkeypatch, key, backend):
+    if key:
+        monkeypatch.setenv("NICYMAGE_API_KEY", key)
+    assert isinstance(ai.get_backend(), backend)
+
+
+def test_unrecognized_key(monkeypatch):
+    monkeypatch.setenv("NICYMAGE_API_KEY", "nope")
+    with pytest.raises(ai.AIError, match="prefix"):
+        ai.get_backend()
+
+
+@pytest.mark.parametrize(
+    "key, reply",
+    [
+        (None, {"response": " ok "}),
+        ("sk-ant-x", {"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "ok"}]}),
+        ("sk-x", {"choices": [{"message": {"content": "ok"}}]}),
+    ],
+)
+def test_reply_parsing(monkeypatch, key, reply):
+    if key:
+        monkeypatch.setenv("NICYMAGE_API_KEY", key)
+    requests = respond(monkeypatch, json.dumps(reply).encode())
+    assert ai.generate_analysis([], RISK) == "ok"
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("result", [urllib.error.URLError("refused"), TimeoutError("timed out"), b"not json"])
+def test_request_failures_become_ai_errors(monkeypatch, result):
+    respond(monkeypatch, result)
+    with pytest.raises(ai.AIError):
+        ai.generate_analysis([], RISK)
