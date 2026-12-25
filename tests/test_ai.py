@@ -73,3 +73,41 @@ def test_request_failures_become_ai_errors(monkeypatch, result):
     respond(monkeypatch, result)
     with pytest.raises(ai.AIError):
         ai.generate_analysis([], RISK)
+
+
+def http_error(code, body):
+    return urllib.error.HTTPError("http://x", code, "reason", {}, io.BytesIO(body))
+
+
+@pytest.mark.parametrize(
+    "error, message",
+    [
+        (http_error(401, b'{"error": {"message": "Incorrect API key: sk-x"}}'), "NICYMAGE_API_KEY was rejected (HTTP 401)"),
+        (http_error(404, b'{"error": "model \'llama3.1\' not found"}'), "HTTP 404: model 'llama3.1' not found"),
+        (http_error(429, b'{"error": {"message": "rate limited"}}'), "HTTP 429: rate limited"),
+        (http_error(500, b"<html>"), "HTTP 500: reason"),
+    ],
+)
+def test_http_errors_are_explained(monkeypatch, error, message):
+    respond(monkeypatch, error)
+    with pytest.raises(ai.AIError) as caught:
+        ai.generate_analysis([], RISK)
+    assert message in str(caught.value)
+    assert "sk-x" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "key, reply",
+    [
+        (None, {"response": " "}),
+        ("sk-ant-x", {"content": []}),
+        ("sk-x", {"choices": []}),
+        ("sk-x", {"choices": [{"message": {"content": None}}]}),
+    ],
+)
+def test_empty_reply(monkeypatch, key, reply):
+    if key:
+        monkeypatch.setenv("NICYMAGE_API_KEY", key)
+    respond(monkeypatch, json.dumps(reply).encode())
+    with pytest.raises(ai.AIError, match="empty reply"):
+        ai.generate_analysis([], RISK)

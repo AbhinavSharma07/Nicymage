@@ -1,5 +1,6 @@
 import json
 import os
+import urllib.error
 import urllib.request
 
 from .score import severity_rank
@@ -38,12 +39,25 @@ def _build_prompt(vulnerabilities: list, risk: dict, secrets: list = ()) -> str:
     return "\n".join(lines)
 
 
+def _http_error_message(exc: urllib.error.HTTPError) -> str:
+    if exc.code in (401, 403):
+        return f"the API key in NICYMAGE_API_KEY was rejected (HTTP {exc.code})"
+    try:
+        error = json.loads(exc.read().decode("utf-8"))["error"]
+        detail = error["message"] if isinstance(error, dict) else error
+    except (OSError, ValueError, KeyError, TypeError):
+        detail = exc.reason
+    return f"HTTP {exc.code}: {detail}"
+
+
 def _post_json(url: str, headers: dict, payload: dict, timeout: int = 30) -> dict:
     data = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise AIError(_http_error_message(exc))
     except (OSError, ValueError) as exc:
         raise AIError(f"request to {url} failed: {exc}")
 
@@ -99,7 +113,7 @@ class OpenAIBackend:
             },
         )
         choices = result.get("choices", [])
-        return choices[0]["message"]["content"].strip() if choices else ""
+        return (choices[0]["message"]["content"] or "").strip() if choices else ""
 
 
 def get_backend():
@@ -114,4 +128,7 @@ def get_backend():
 
 
 def generate_analysis(vulnerabilities: list, risk: dict, secrets: list = ()) -> str:
-    return get_backend().explain(_build_prompt(vulnerabilities, risk, secrets))
+    reply = get_backend().explain(_build_prompt(vulnerabilities, risk, secrets))
+    if not reply:
+        raise AIError("the model returned an empty reply")
+    return reply
