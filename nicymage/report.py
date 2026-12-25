@@ -1,4 +1,5 @@
 from .score import severity_rank
+from .secrets import confirmed_secrets, possible_secrets
 
 MAX_LISTED_FINDINGS = 20
 
@@ -22,15 +23,22 @@ def count_by_severity(vulnerabilities: list) -> dict:
     return severity_counts
 
 
-def render_secrets(secrets: list, error: str = None) -> None:
-    if error:
-        print(f"Secrets: not scanned ({error})")
-    else:
-        print(f"Secrets: {len(secrets)}")
+def _render_secret_list(title: str, secrets: list) -> None:
+    print(f"{title}: {len(secrets)}")
     for secret in secrets[:MAX_LISTED_FINDINGS]:
         print(f"  {secret.get('secret_type')}  {secret.get('file')}:{secret.get('line')}")
     if len(secrets) > MAX_LISTED_FINDINGS:
         print(f"  ... and {len(secrets) - MAX_LISTED_FINDINGS} more")
+
+
+def render_secrets(secrets: list, error: str = None) -> None:
+    if error:
+        print(f"Secrets: not scanned ({error})")
+    else:
+        _render_secret_list("Secrets", confirmed_secrets(secrets))
+        possible = possible_secrets(secrets)
+        if possible:
+            _render_secret_list("Possible secrets (don't affect the verdict)", possible)
     print()
 
 

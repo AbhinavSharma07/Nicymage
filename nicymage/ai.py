@@ -4,6 +4,7 @@ import urllib.error
 import urllib.request
 
 from .score import severity_rank
+from .secrets import confirmed_secrets
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
 OLLAMA_MODEL = "llama3.1"
@@ -25,9 +26,10 @@ class AIError(Exception):
 def _build_prompt(vulnerabilities: list, risk: dict, secrets: list = ()) -> str:
     top = sorted(vulnerabilities, key=severity_rank, reverse=True)[:TOP_N_FINDINGS]
     lines = [f"Overall risk score: {risk.get('score')}/100, verdict: {risk.get('verdict')}."]
+    secrets = confirmed_secrets(secrets)
     if secrets:
         secret_types = ", ".join(sorted({str(secret.get("secret_type")) for secret in secrets}))
-        lines.append(f"Leaked secrets found in the image: {len(secrets)} (types: {secret_types}). Any secret makes the verdict HIGH.")
+        lines.append(f"Leaked secrets found in the image: {len(secrets)} (types: {secret_types}). Any of these makes the verdict HIGH.")
     if top:
         lines.append("Top findings:")
     for vuln in top:

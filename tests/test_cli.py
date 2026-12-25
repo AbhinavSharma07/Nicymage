@@ -47,6 +47,26 @@ def test_secret_in_an_otherwise_clean_image_exits_2(tools, capsys):
     assert "github-pat  app/.env:3" in output
 
 
+def test_system_header_matches_do_not_fail_a_clean_image(tools, capsys):
+    matches = [
+        ("usr/include/linux/nl80211.h", 3770),
+        ("usr/include/mit-krb5/krb5/krb5.h", 8245),
+        ("usr/include/sqlite3ext.h", 332),
+        ("usr/include/sqlite3ext.h", 488),
+        ("usr/include/unicode/ucol.h", 1165),
+    ]
+    tools["trivy"] = json.dumps({"Results": None}).encode()
+    tools["grype"] = json.dumps({"matches": []}).encode()
+    tools["gitleaks"] = json.dumps(
+        [{"File": f"image.tar!{file}", "RuleID": "generic-api-key", "StartLine": line} for file, line in matches]
+    ).encode()
+    assert cli.main(["scan", "clean:latest"]) == 0
+    output = capsys.readouterr().out
+    assert "Secrets: 0" in output
+    assert "Possible secrets (don't affect the verdict): 5" in output
+    assert "generic-api-key  usr/include/sqlite3ext.h:332" in output
+
+
 def test_missing_gitleaks_does_not_stop_the_scan(tools, capsys):
     tools["gitleaks"] = None
     assert cli.main(["scan", "nginx:latest"]) == 2

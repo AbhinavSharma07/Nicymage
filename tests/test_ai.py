@@ -30,7 +30,10 @@ def test_prompt_lists_worst_findings_first():
 
 
 def test_prompt_mentions_secret_types_but_not_file_paths():
-    prompt = ai._build_prompt([], RISK, [{"secret_type": "github-pat", "file": "app/.env", "line": 3}])
+    prompt = ai._build_prompt([], RISK, [
+        {"secret_type": "github-pat", "file": "app/.env", "line": 3},
+        {"secret_type": "generic-api-key", "file": "krb5.h", "line": 1, "possible": True},
+    ])
     assert "1 (types: github-pat)" in prompt
     assert "app/.env" not in prompt
     assert "Top findings" not in prompt

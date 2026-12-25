@@ -32,7 +32,7 @@ Each finding contributes points by severity, multiplied by 1.5 if no fixed versi
 1. Add up the CRITICAL, HIGH and MEDIUM points.
 2. Add the points from all other findings, limited to 33 in total, so minor findings alone can't raise the verdict above LOW.
 3. Round to a whole number and cap at 100.
-4. If there is any CRITICAL finding or any leaked secret, raise the score to at least 67.
+4. If there is any CRITICAL finding or any leaked secret in a known key format, raise the score to at least 67. Matches from Gitleaks' `generic-api-key` rule are guesses, so they are listed as possible secrets and don't affect the score.
 
 | Score | Verdict |
 |---|---|

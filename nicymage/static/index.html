@@ -33,8 +33,15 @@ function formatSecrets(body) {
   if (body.secrets_error) {
     return "Secrets: not scanned (" + body.secrets_error + ")";
   }
-  const lines = body.secrets.map((secret) => "  " + secret.secret_type + "  " + secret.file + ":" + secret.line);
-  return ["Secrets: " + body.secrets.length, ...lines].join("\n");
+  const list = (title, secrets) => [
+    title + ": " + secrets.length,
+    ...secrets.map((secret) => "  " + secret.secret_type + "  " + secret.file + ":" + secret.line),
+  ];
+  const possible = body.secrets.filter((secret) => secret.possible);
+  return [
+    ...list("Secrets", body.secrets.filter((secret) => !secret.possible)),
+    ...(possible.length ? list("Possible secrets (don't affect the verdict)", possible) : []),
+  ].join("\n");
 }
 
 form.addEventListener("submit", async (event) => {

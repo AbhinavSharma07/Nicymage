@@ -72,7 +72,7 @@ The first scan is slower because Trivy and Grype download their vulnerability da
 | 1 | The scan could not run, for example a tool or the image is missing |
 | 2 | Verdict is HIGH (also returned for invalid command-line arguments) |
 
-Any CRITICAL vulnerability or leaked secret makes the verdict HIGH. The full formula is in [docs/PROJECT.md](docs/PROJECT.md#risk-score-formula).
+Any CRITICAL vulnerability or leaked secret in a known key format (such as a GitHub token or private key) makes the verdict HIGH. Less certain matches are listed as "possible secrets" for you to check, and don't affect the verdict. The full formula is in [docs/PROJECT.md](docs/PROJECT.md#risk-score-formula).
 
 ## Web UI and API
 

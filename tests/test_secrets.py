@@ -10,7 +10,16 @@ def test_findings_are_normalized_without_the_secret(tools):
     tools["gitleaks"] = json.dumps(
         [{"File": "tmp/x/image.tar!app/config.env", "RuleID": "github-pat", "StartLine": 2, "Secret": "REDACTED"}]
     ).encode()
-    assert secrets.scan_secrets("nginx:latest") == [{"file": "app/config.env", "secret_type": "github-pat", "line": 2}]
+    assert secrets.scan_secrets("nginx:latest") == [{"file": "app/config.env", "secret_type": "github-pat", "line": 2, "possible": False}]
+
+
+def test_generic_matches_are_only_possible_secrets(tools):
+    tools["gitleaks"] = json.dumps(
+        [{"File": "image.tar!usr/include/sqlite3ext.h", "RuleID": "generic-api-key", "StartLine": 332}]
+    ).encode()
+    found = secrets.scan_secrets("node:6")
+    assert secrets.possible_secrets(found) == found
+    assert secrets.confirmed_secrets(found) == []
 
 
 @pytest.mark.parametrize("output", [b"[]", b"null", b""])

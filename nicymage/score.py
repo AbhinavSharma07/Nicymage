@@ -1,3 +1,5 @@
+from .secrets import confirmed_secrets
+
 SEVERITY_WEIGHTS = {
     "CRITICAL": 40,
     "HIGH": 20,
@@ -33,7 +35,7 @@ def compute_risk_score(vulnerabilities: list, secrets: list = ()) -> dict:
         has_critical = has_critical or severity == "CRITICAL"
 
     score = min(round(major + min(minor, MINOR_SEVERITY_CAP)), 100)
-    if has_critical or secrets:
+    if has_critical or confirmed_secrets(secrets):
         score = max(score, HIGH_THRESHOLD)
 
     if score >= HIGH_THRESHOLD:

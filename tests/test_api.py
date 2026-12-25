@@ -41,7 +41,7 @@ def test_secret_in_an_otherwise_clean_image(tools):
     tools["grype"] = json.dumps({"matches": []}).encode()
     tools["gitleaks"] = json.dumps([{"File": "image.tar!app/.env", "RuleID": "github-pat", "StartLine": 3}]).encode()
     body = client.post("/scan", json={"image": "nginx:latest"}).json()
-    assert body["secrets"] == [{"file": "app/.env", "secret_type": "github-pat", "line": 3}]
+    assert body["secrets"] == [{"file": "app/.env", "secret_type": "github-pat", "line": 3, "possible": False}]
     assert body["verdict"] == "HIGH"
 
 

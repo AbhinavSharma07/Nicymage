@@ -31,6 +31,11 @@ def test_any_secret_is_high():
     assert compute_risk_score(findings("HIGH", 50), secrets) == {"score": 100, "verdict": "HIGH"}
 
 
+def test_possible_secrets_do_not_change_the_score():
+    secrets = [{"file": "usr/include/sqlite3ext.h", "secret_type": "generic-api-key", "line": 332, "possible": True}]
+    assert compute_risk_score([], secrets) == {"score": 0, "verdict": "LOW"}
+
+
 @pytest.mark.parametrize("severity", ["LOW", "UNKNOWN"])
 def test_minor_findings_alone_stay_low(severity):
     assert compute_risk_score(findings(severity, 500)) == {"score": 33, "verdict": "LOW"}

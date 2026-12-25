@@ -6,6 +6,7 @@ import tempfile
 from .metadata import DockerError
 
 ARCHIVE_NAME = "image.tar"
+GUESSING_RULES = ("generic-api-key",)
 
 
 class GitleaksError(Exception):
@@ -59,9 +60,18 @@ def scan_secrets(image: str) -> list:
             "file": (finding.get("File") or "").split(f"{ARCHIVE_NAME}!")[-1],
             "secret_type": finding.get("RuleID"),
             "line": finding.get("StartLine"),
+            "possible": finding.get("RuleID") in GUESSING_RULES,
         }
         for finding in raw_findings
     ]
+
+
+def confirmed_secrets(secrets: list) -> list:
+    return [secret for secret in secrets if not secret.get("possible")]
+
+
+def possible_secrets(secrets: list) -> list:
+    return [secret for secret in secrets if secret.get("possible")]
 
 
 def try_scan_secrets(image: str) -> tuple:
